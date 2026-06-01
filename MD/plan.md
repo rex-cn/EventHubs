@@ -92,7 +92,6 @@ Implement fault handling with:
 - Use Event Hubs built-in load balancing across partitions
 - Ensure configuration supports identical event log handling across instances by using shared consumer group settings and Redis checkpoint state to prevent duplicate processing
 
-
 ### Processing and checkpointing
 
 - Process events in a scoped DI pipeline per message or batch

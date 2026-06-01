@@ -1,5 +1,6 @@
 using EventHubPublisher.Models;
 using EventHubPublisher.Services;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EventHubPublisher.Controllers;

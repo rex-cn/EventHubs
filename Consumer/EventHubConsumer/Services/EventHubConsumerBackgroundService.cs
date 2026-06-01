@@ -2,8 +2,6 @@ using Azure.Messaging.EventHubs;
 using Azure.Messaging.EventHubs.Processor;
 using Polly;
 using EventHubCommon;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Azure.Storage.Blobs;
 using System.Collections.Concurrent;
@@ -92,7 +90,7 @@ public sealed class EventHubConsumerBackgroundService : BackgroundService
                     try
                     {
                         var fqns = ExtractFullyQualifiedNamespace(_eventHubOptions.ConnectionString);
-                        await _localCache.UpdateCheckpointAsync(fqns, _eventHubOptions.EventHubName, _eventHubOptions.ConsumerGroup, args.Partition.PartitionId, args.Data.Offset.ToString(), args.Data.SequenceNumber, ct);
+                        await _localCache.UpdateCheckpointAsync(fqns, _eventHubOptions.EventHubName, _eventHubOptions.ConsumerGroup, args.Partition.PartitionId, args.Data.OffsetString, args.Data.SequenceNumber, ct);
                     }
                     catch (Exception ex)
                     {
@@ -108,7 +106,7 @@ public sealed class EventHubConsumerBackgroundService : BackgroundService
                             await args.UpdateCheckpointAsync(ct);
                             // After successful blob checkpoint, also ensure local cache reflects it.
                             var fqns = ExtractFullyQualifiedNamespace(_eventHubOptions.ConnectionString);
-                            await _localCache.UpdateCheckpointAsync(fqns, _eventHubOptions.EventHubName, _eventHubOptions.ConsumerGroup, args.Partition.PartitionId, args.Data.Offset.ToString(), args.Data.SequenceNumber, ct);
+                            await _localCache.UpdateCheckpointAsync(fqns, _eventHubOptions.EventHubName, _eventHubOptions.ConsumerGroup, args.Partition.PartitionId, args.Data.OffsetString, args.Data.SequenceNumber, ct);
                         }
                         catch (Exception ex)
                         {

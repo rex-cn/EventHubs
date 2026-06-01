@@ -1,12 +1,8 @@
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading.Channels;
 using Azure.Messaging.EventHubs;
 using Azure.Messaging.EventHubs.Producer;
 using EventHubCommon;
 using EventHubPublisher.Models;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Polly;
 
@@ -124,7 +120,7 @@ public sealed class EventHubPublisherBackgroundService : BackgroundService
                     continue;
                 }
 
-                var grouped = batchItems.GroupBy(item => item.PartitionKey);
+                var grouped = batchItems.GroupBy(item => item.PartitionKey).Where(g => g.Key != null).Cast<IGrouping<string, PublishRequest>>().ToList();
                 foreach (var group in grouped)
                 {
                     await SendGroupAsync(group, stoppingToken);
@@ -142,7 +138,7 @@ public sealed class EventHubPublisherBackgroundService : BackgroundService
         }
     }
 
-    private async Task SendGroupAsync(IEnumerable<PublishRequest> group, CancellationToken cancellationToken)
+    private async Task SendGroupAsync(IGrouping<string, PublishRequest> group, CancellationToken cancellationToken)
     {
         var partitionKey = group.Key;
         var batchOptions = new CreateBatchOptions();
@@ -151,7 +147,7 @@ public sealed class EventHubPublisherBackgroundService : BackgroundService
             batchOptions.PartitionKey = partitionKey;
         }
 
-        using var eventBatch = await _policy.ExecuteAsync(ct => _producer.CreateBatchAsync(batchOptions, ct), cancellationToken);
+        using var eventBatch = await _policy.ExecuteAsync(async (CancellationToken ct) => await _producer.CreateBatchAsync(batchOptions, ct), cancellationToken);
 
         foreach (var request in group)
         {
@@ -172,10 +168,10 @@ public sealed class EventHubPublisherBackgroundService : BackgroundService
                     continue;
                 }
 
-                await _policy.ExecuteAsync(ct => _producer.SendAsync(eventBatch, ct), cancellationToken);
+                await _policy.ExecuteAsync(async (CancellationToken ct) => await _producer.SendAsync(eventBatch, ct), cancellationToken);
                 eventBatch.Dispose();
 
-                using var nextBatch = await _policy.ExecuteAsync(ct => _producer.CreateBatchAsync(batchOptions, ct), cancellationToken);
+                using var nextBatch = await _policy.ExecuteAsync(async (CancellationToken ct) => await _producer.CreateBatchAsync(batchOptions, ct), cancellationToken);
                 if (!nextBatch.TryAdd(eventData))
                 {
                     _logger.LogError("Payload exceeds the maximum batch size and cannot be sent.");
@@ -186,7 +182,7 @@ public sealed class EventHubPublisherBackgroundService : BackgroundService
 
         if (eventBatch.Count > 0)
         {
-            await _policy.ExecuteAsync(ct => _producer.SendAsync(eventBatch, ct), cancellationToken);
+            await _policy.ExecuteAsync(async (CancellationToken ct) => await _producer.SendAsync(eventBatch, ct), cancellationToken);
         }
     }
 
